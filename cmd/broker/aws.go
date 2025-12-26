@@ -1,14 +1,17 @@
-package cmd
+package main
 
 import (
+	"context"
+	"os"
+	"os/signal"
+	"syscall"
+
 	"github.com/Dimss/spiffe-iam-broker/pkg/provider"
 	"github.com/Dimss/spiffe-iam-broker/pkg/srv"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+	"github.com/spiffe/go-spiffe/v2/workloadapi"
 	"go.uber.org/zap"
-	"os"
-	"os/signal"
-	"syscall"
 )
 
 func init() {
@@ -16,7 +19,7 @@ func init() {
 	awsBrokerCmd.PersistentFlags().String("role-arn", "", "AWS Role ARN")
 	viper.BindPFlag("region", awsBrokerCmd.PersistentFlags().Lookup("region"))
 	viper.BindPFlag("role-arn", awsBrokerCmd.PersistentFlags().Lookup("role-arn"))
-	RootCmd.AddCommand(awsBrokerCmd)
+	rootCmd.AddCommand(awsBrokerCmd)
 }
 
 var awsBrokerCmd = &cobra.Command{
@@ -24,10 +27,18 @@ var awsBrokerCmd = &cobra.Command{
 	Short: "start aws iam broker instance",
 	Run: func(cmd *cobra.Command, args []string) {
 		logger, _ := zap.NewDevelopment()
+		clientOptions := workloadapi.WithClientOptions(workloadapi.WithAddr(viper.GetString("agent-socket")))
+		jwtSource, err := workloadapi.NewJWTSource(context.Background(), clientOptions)
+		if err != nil {
+			logger.Fatal("Unable to create JWTSource", zap.Error(err))
+		}
+		defer jwtSource.Close()
 		// run the http server
 		srv.NewServer(
 			viper.GetString("addr"),
 			provider.NewAwsProvider(
+				jwtSource,
+				viper.GetString("audience"),
 				viper.GetString("role-arn"),
 				viper.GetString("region"),
 				logger),

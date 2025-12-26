@@ -2,8 +2,9 @@ package srv
 
 import (
 	"fmt"
-	"github.com/Dimss/spiffe-iam-broker/pkg/provider"
 	"net/http"
+
+	"github.com/Dimss/spiffe-iam-broker/pkg/provider"
 
 	"go.uber.org/zap"
 )
